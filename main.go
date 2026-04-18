@@ -43,6 +43,9 @@ func main() {
 
 	// Open the SQLite database file
 	db, err := sql.Open("sqlite3", wd+"/database.db")
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	defer func(db *sql.DB) {
 		err := db.Close()
@@ -53,10 +56,6 @@ func main() {
 
 	// create the Gin router
 	r := gin.Default()
-
-	if err != nil {
-		log.Fatal(err)
-	}
 
 	// creation endpoints
 	r.POST("/users", func(c *gin.Context) { createUser(c, db) })
@@ -70,11 +69,25 @@ func main() {
 	// login endpoint
 	r.POST("/login", func(c *gin.Context) { login(c, db) })
 
+	// serve static files from the React build directory
+	r.StaticFile("/", "chat-ui/build/index.html")
+	r.Static("/static", "chat-ui/build/static")
+	r.StaticFile("/favicon.ico", "chat-ui/build/favicon.ico")
+	r.StaticFile("/manifest.json", "chat-ui/build/manifest.json")
+	r.StaticFile("/logo192.png", "chat-ui/build/logo192.png")
+	r.StaticFile("/logo512.png", "chat-ui/build/logo512.png")
+	r.StaticFile("/asset-manifest.json", "chat-ui/build/asset-manifest.json")
+	r.StaticFile("/robots.txt", "chat-ui/build/robots.txt")
+
+	// handle React routing (client-side routes)
+	r.NoRoute(func(c *gin.Context) {
+		c.File("chat-ui/build/index.html")
+	})
+
 	err = r.Run(":8080")
 	if err != nil {
 		log.Fatal("err")
 	}
-
 }
 
 func createUser(c *gin.Context, db *sql.DB) {
@@ -88,7 +101,7 @@ func createUser(c *gin.Context, db *sql.DB) {
 	// insert user into database
 	result, err := db.Exec("INSERT INTO users (username, password) VALUES (?, ?)", user.Username, user.Password)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error:": err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
